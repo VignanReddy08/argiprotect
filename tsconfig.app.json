@@ -1,0 +1,41 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting */
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src"],
+  "exclude": [
+    "src/components/ai",
+    "src/components/auth",
+    "src/components/notifications",
+    "src/pages/dashboards",
+    "src/pages/LoginPage.tsx",
+    "src/pages/SignupPage.tsx",
+    "src/pages/ForgotPasswordPage.tsx",
+    "src/pages/InvitationAcceptPage.tsx",
+    "src/pages/ProfileCompletionPage.tsx",
+    "src/pages/SecurityCenterPage.tsx",
+    "src/pages/SessionsPage.tsx",
+    "src/pages/AuthNotificationsPage.tsx",
+    "src/lib"
+  ]
+}
