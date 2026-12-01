@@ -30,27 +30,27 @@ def run_tests():
 
     # 2. Disease Reference
     res = client.get("/api/diseases")
-    assert_test("GET /api/diseases returns items", res.status_code == 200 and len(res.json()) >= 6, f"Count: {len(res.json())}")
+    assert_test("GET /api/diseases returns items", res.status_code == 200 and len(res.json()) >= 15, f"Count: {len(res.json())}")
 
-    res = client.get("/api/diseases/tomato_early_blight")
-    assert_test("GET /api/diseases/tomato_early_blight returns 200", res.status_code == 200, res.json().get("scientific_name"))
+    res = client.get("/api/diseases/paddy_blast")
+    assert_test("GET /api/diseases/paddy_blast returns 200", res.status_code == 200, res.json().get("scientific_name"))
 
-    # 3. 1-Click Sample Predictions
-    samples = ["healthy", "early_blight", "late_blight", "bacterial_spot"]
+    # 3. 1-Click Sample Predictions (Indian Crops)
+    samples = ["paddy_healthy", "paddy_blast", "mirchi_leaf_curl", "mirchi_anthracnose", "cotton_bacterial_blight", "wheat_leaf_rust"]
     sample_scan_ids = []
     for s in samples:
         res = client.post(f"/api/predict/sample?sample_key={s}")
         assert_test(f"POST /api/predict/sample?sample_key={s}", res.status_code == 200, f"{res.json().get('predicted_class')} ({res.json().get('confidence_percent')}%)")
         sample_scan_ids.append(res.json()["scan_id"])
 
-    # 4. Valid Image Upload (Real Multipart)
-    sample_img_path = SAMPLE_DIR / "sample_tomato_early_blight_1.jpg"
+    # 4. Valid Image Upload (Real Multipart with crop_hint)
+    sample_img_path = SAMPLE_DIR / "sample_paddy_blast_1.jpg"
     with open(sample_img_path, "rb") as f:
         img_bytes = f.read()
 
-    files = {"file": ("test_upload.jpg", io.BytesIO(img_bytes), "image/jpeg")}
-    res = client.post("/api/predict?notes=Test%20Upload%20Note", files=files)
-    assert_test("POST /api/predict with valid JPEG", res.status_code == 200, f"Scan ID: {res.json().get('scan_id')}, Urgency: {res.json().get('urgency')}")
+    files = {"file": ("field_leaf.jpg", io.BytesIO(img_bytes), "image/jpeg")}
+    res = client.post("/api/predict?crop_hint=Paddy&notes=Test%20Upload%20Note", files=files)
+    assert_test("POST /api/predict with crop_hint=Paddy", res.status_code == 200 and res.json().get("crop") == "Paddy", f"Scan ID: {res.json().get('scan_id')}, Class: {res.json().get('predicted_class')}")
     uploaded_scan_id = res.json()["scan_id"]
 
     # 5. Invalid File Upload (Validation Test)
@@ -67,8 +67,8 @@ def run_tests():
     res = client.get("/api/scans")
     assert_test("GET /api/scans returns scan list", res.status_code == 200 and len(res.json()) > 0, f"Total scans: {len(res.json())}")
 
-    res = client.get("/api/scans?crop=Tomato&status=Diseased")
-    assert_test("GET /api/scans with crop and status filters", res.status_code == 200, f"Filtered scans: {len(res.json())}")
+    res = client.get("/api/scans?crop=Paddy&status=Diseased")
+    assert_test("GET /api/scans with crop and status filters", res.status_code == 200 and len(res.json()) > 0, f"Filtered scans: {len(res.json())}")
 
     # 8. Scan Detail
     res = client.get(f"/api/scans/{uploaded_scan_id}")
@@ -110,15 +110,15 @@ def run_tests():
     assert_test("GET /api/recommendations returns guidelines", res.status_code == 200 and "general_spraying_rules" in res.json())
 
     plan_req = {
-        "plot_name": "Plot A - North Acre",
-        "crop": "Tomato",
-        "disease_detected": "Tomato Early Blight",
+        "plot_name": "Plot A - East Godavari",
+        "crop": "Paddy",
+        "disease_detected": "Paddy Leaf Blast",
         "severity_percent": 30.0,
         "field_area_ha": 3.0,
         "equipment_type": "Boom Sprayer",
-        "weather_temperature_c": 24.0,
+        "weather_temperature_c": 26.0,
         "weather_wind_speed_kmh": 6.5,
-        "weather_humidity_percent": 68.0
+        "weather_humidity_percent": 75.0
     }
     res = client.post("/api/recommendations/field-plan", json=plan_req)
     plan_data = res.json()

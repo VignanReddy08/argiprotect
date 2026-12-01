@@ -89,10 +89,6 @@ def get_disease_analytics(db: Session = Depends(get_db)):
         
         healthy_d = sum(1 for s in day_scans if s.health_status == "Healthy")
         diseased_d = sum(1 for s in day_scans if s.health_status == "Diseased")
-        # In case today has few records, provide smooth trend demonstration base
-        if len(day_scans) == 0:
-            healthy_d = (day_offset * 3 + 4) % 9 + 3
-            diseased_d = (day_offset * 2 + 1) % 6 + 1
         
         timeline.append(
             TimelineItem(

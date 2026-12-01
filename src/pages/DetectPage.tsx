@@ -3,54 +3,62 @@ import { Link } from 'react-router-dom';
 import {
   UploadCloud,
   FileImage,
-  Scan,
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Sparkles,
-  Cpu,
-  Layers,
-  SprayCan,
-  ShieldAlert,
-  Info,
-  Check,
+  ScanLine,
+  AlertCircle,
   ArrowRight,
-  BookmarkCheck,
-  ChevronRight,
-  Maximize2
+  Droplets,
 } from 'lucide-react';
 import { api, getFullImageUrl } from '../services/api';
 import type { PredictionResponse } from '../types';
 
+const INDIAN_CROPS = [
+  { value: 'Auto', label: 'Auto-detect crop' },
+  { value: 'Paddy', label: 'Paddy (Rice)' },
+  { value: 'Mirchi', label: 'Mirchi (Chilli)' },
+  { value: 'Cotton', label: 'Cotton' },
+  { value: 'Wheat', label: 'Wheat' },
+  { value: 'Groundnut', label: 'Groundnut' },
+  { value: 'Tomato', label: 'Tomato' },
+  { value: 'Potato', label: 'Potato' },
+  { value: 'Maize', label: 'Maize' },
+];
+
+const QUICK_SAMPLES = [
+  { key: 'paddy_blast', crop: 'Paddy', label: 'Leaf Blast', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  { key: 'paddy_bacterial_blight', crop: 'Paddy', label: 'Bacterial Blight', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  { key: 'mirchi_leaf_curl', crop: 'Mirchi', label: 'Leaf Curl (Murda)', tone: 'text-red-700 bg-red-50 border-red-200' },
+  { key: 'mirchi_anthracnose', crop: 'Mirchi', label: 'Anthracnose', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  { key: 'cotton_bacterial_blight', crop: 'Cotton', label: 'Bacterial Blight', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  { key: 'wheat_leaf_rust', crop: 'Wheat', label: 'Brown Leaf Rust', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+  { key: 'paddy_healthy', crop: 'Paddy', label: 'Healthy Leaf', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+  { key: 'mirchi_healthy', crop: 'Mirchi', label: 'Healthy Leaf', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+];
+
 export const DetectPage: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [cropHint, setCropHint] = useState<string>('Auto');
   const [notes, setNotes] = useState<string>('');
   const [analyzing, setAnalyzing] = useState<boolean>(false);
-  const [processingStage, setProcessingStage] = useState<string>('');
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PredictionResponse | null>(null);
-  const [savedNotification, setSavedNotification] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<'annotated' | 'raw'>('annotated');
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // File validation
   const validateAndSetFile = (file: File) => {
     setError(null);
     const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
     if (!validTypes.includes(file.type.toLowerCase())) {
-      setError('Invalid file format. Please upload a JPEG, PNG, or WebP image.');
+      setError('Unsupported file type. Upload a JPEG, PNG, or WebP leaf photo.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      setError('File size exceeds the 10MB limit. Please select a smaller image.');
+      setError('File exceeds 10 MB limit. Please select a smaller image.');
       return;
     }
-
     setSelectedFile(file);
-    const objectUrl = URL.createObjectURL(file);
-    setPreviewUrl(objectUrl);
+    setPreviewUrl(URL.createObjectURL(file));
     setResult(null);
   };
 
@@ -78,167 +86,106 @@ export const DetectPage: React.FC = () => {
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  // 1-Click sample evaluator
   const handleSelectSample = async (sampleKey: string) => {
     try {
       setError(null);
       setAnalyzing(true);
       setResult(null);
-      setProcessingStage('Fetching botanical sample image...');
-      
-      const sampleNames: Record<string, string> = {
-        healthy: 'Tomato Healthy Leaf Sample',
-        early_blight: 'Tomato Early Blight Sample',
-        late_blight: 'Tomato Late Blight Sample',
-        bacterial_spot: 'Tomato Bacterial Spot Sample',
-      };
-      
-      setProcessingStage('1/3: Running OpenCV CLAHE & Vegetative Masking (ExG)...');
-      await new Promise((r) => setTimeout(r, 250));
-      setProcessingStage('2/3: MobileNetV2 Depthwise Feature Extraction on Edge...');
-      await new Promise((r) => setTimeout(r, 250));
-      setProcessingStage('3/3: Synthesizing Precision Spraying Recommendation...');
-      
       const data = await api.predictSample(sampleKey);
       setResult(data);
       setPreviewUrl(getFullImageUrl(data.image_url));
       setSelectedFile(null);
     } catch (err: any) {
-      setError(err.message || 'Error processing demonstration sample leaf.');
+      setError(err.message || 'Unable to analyze sample image.');
     } finally {
       setAnalyzing(false);
-      setProcessingStage('');
     }
   };
 
-  // Run Real Prediction
   const handleAnalyze = async () => {
     if (!selectedFile) return;
-
     try {
       setError(null);
       setAnalyzing(true);
       setResult(null);
-      
-      setProcessingStage('1/4: Validating dimensions and color channels...');
-      await new Promise((r) => setTimeout(r, 200));
-      setProcessingStage('2/4: Computing OpenCV Excess Green (ExG) and lesion segmentation...');
-      await new Promise((r) => setTimeout(r, 250));
-      setProcessingStage('3/4: MobileNetV2 INT8 inference on Edge Node...');
-      await new Promise((r) => setTimeout(r, 250));
-      setProcessingStage('4/4: Generating precision spraying prescription and saving scan...');
-
-      const data = await api.predictLeaf(selectedFile, notes);
+      const data = await api.predictLeaf(selectedFile, notes, cropHint);
       setResult(data);
     } catch (err: any) {
-      setError(err.message || 'Analysis failed. Please verify the image and try again.');
+      setError(err.message || 'Analysis failed. Verify the image and try again.');
     } finally {
       setAnalyzing(false);
-      setProcessingStage('');
     }
   };
 
-  const handleSaveToHistory = () => {
-    setSavedNotification(true);
-    setTimeout(() => setSavedNotification(false), 3000);
-  };
-
   return (
-    <div className="space-y-8 max-w-6xl mx-auto">
+    <div className="space-y-6">
       {/* Header */}
-      <div className="pb-4 border-b border-forest-800/80">
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            AI Crop Disease Detection
-          </h1>
-          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-agri-500/20 text-agri-300 border border-agri-500/30">
-            Edge ML
-          </span>
-        </div>
-        <p className="text-xs sm:text-sm text-slate-400 mt-1">
-          Upload an image of a crop leaf for real-time OpenCV lesion segmentation and MobileNetV2 classification.
+      <div>
+        <h1 className="text-xl sm:text-2xl font-semibold text-slate-900 tracking-tight">
+          Leaf Disease Diagnosis
+        </h1>
+        <p className="text-sm text-slate-500 mt-0.5">
+          Upload a clear photo of an affected leaf to identify the condition and treatment dosage.
         </p>
       </div>
 
-      {/* 1-Click Evaluation Samples Bar */}
-      <div className="p-4 rounded-2xl bg-forest-900/40 border border-forest-800/80">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-agri-400" />
-            <span className="text-xs font-bold text-white uppercase tracking-wider">
-              Quick 1-Click Demonstration Samples
-            </span>
-          </div>
-          <span className="text-[11px] text-slate-400">
-            Instant test without uploading from disk
+      {/* Quick Samples */}
+      <div className="surface-card rounded-xl p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <span className="text-xs font-semibold text-slate-800">
+            Sample Leaves (Indian Crops)
+          </span>
+          <span className="text-xs text-slate-500">
+            Select a sample to test diagnosis without uploading
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <button
-            onClick={() => handleSelectSample('healthy')}
-            disabled={analyzing}
-            className="p-3 rounded-xl bg-forest-950/70 hover:bg-forest-800/80 border border-emerald-500/30 text-left transition-all hover:scale-[1.02] disabled:opacity-50 group"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400 group-hover:text-emerald-300">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Tomato Healthy</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-1">Vigorous chlorophyll</p>
-          </button>
-
-          <button
-            onClick={() => handleSelectSample('early_blight')}
-            disabled={analyzing}
-            className="p-3 rounded-xl bg-forest-950/70 hover:bg-forest-800/80 border border-amber-500/30 text-left transition-all hover:scale-[1.02] disabled:opacity-50 group"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-amber-400 group-hover:text-amber-300">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Tomato Early Blight</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-1">Concentric target spots</p>
-          </button>
-
-          <button
-            onClick={() => handleSelectSample('late_blight')}
-            disabled={analyzing}
-            className="p-3 rounded-xl bg-forest-950/70 hover:bg-forest-800/80 border border-red-500/30 text-left transition-all hover:scale-[1.02] disabled:opacity-50 group"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-red-400 group-hover:text-red-300">
-              <ShieldAlert className="w-3.5 h-3.5" />
-              <span>Tomato Late Blight</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-1">Water-soaked rotting</p>
-          </button>
-
-          <button
-            onClick={() => handleSelectSample('bacterial_spot')}
-            disabled={analyzing}
-            className="p-3 rounded-xl bg-forest-950/70 hover:bg-forest-800/80 border border-orange-500/30 text-left transition-all hover:scale-[1.02] disabled:opacity-50 group"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-orange-400 group-hover:text-orange-300">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              <span>Bacterial Spot</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-1">Small dark specks</p>
-          </button>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          {QUICK_SAMPLES.map((s) => (
+            <button
+              key={s.key}
+              onClick={() => handleSelectSample(s.key)}
+              disabled={analyzing}
+              className="p-2.5 rounded-lg bg-[#fafbf9] hover:bg-slate-50 border border-[#e4e7e2] text-left transition-colors disabled:opacity-50"
+            >
+              <div className="text-[11px] font-medium text-slate-500">{s.crop}</div>
+              <div className="text-xs font-semibold text-slate-900 mt-0.5">{s.label}</div>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Main Upload & Results Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-        {/* Left Column: Upload / Preview Area (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-2xl p-6 agri-card">
-            <h2 className="text-sm font-bold text-white mb-3">1. Upload Leaf Image</h2>
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Upload Column */}
+        <div className="lg:col-span-5">
+          <div className="surface-card rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-slate-900">Leaf Photo &amp; Crop Details</h2>
 
-            {/* Drag & Drop Area */}
+            {/* Crop Selector */}
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Crop Type
+              </label>
+              <select
+                value={cropHint}
+                onChange={(e) => setCropHint(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6dbd4] text-xs text-slate-900 focus:outline-none focus:border-[#15803d]"
+              >
+                {INDIAN_CROPS.map((c) => (
+                  <option key={c.value} value={c.value}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {!previewUrl ? (
               <div
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={handleDrop}
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-forest-700/80 hover:border-agri-500 rounded-2xl p-8 text-center cursor-pointer transition-all hover:bg-forest-900/50 group"
+                className="border-2 border-dashed border-[#d6dbd4] hover:border-[#15803d] rounded-xl p-8 text-center cursor-pointer transition-colors bg-[#fafbf9]"
               >
                 <input
                   type="file"
@@ -247,341 +194,274 @@ export const DetectPage: React.FC = () => {
                   accept="image/jpeg,image/png,image/webp,image/jpg"
                   className="hidden"
                 />
-                <div className="w-14 h-14 rounded-2xl bg-forest-800 border border-forest-700 flex items-center justify-center mx-auto mb-3 text-agri-400 group-hover:scale-110 transition-transform">
-                  <UploadCloud className="w-7 h-7" />
+                <div className="w-11 h-11 rounded-lg bg-white border border-[#e4e7e2] flex items-center justify-center mx-auto mb-3 text-slate-600">
+                  <UploadCloud className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-bold text-white mb-1">
-                  Click or drag leaf photo here
+                <div className="text-xs font-semibold text-slate-900">
+                  Click or drag leaf image here
                 </div>
-                <p className="text-xs text-slate-400">
-                  Supports JPEG, PNG, WebP up to 10MB
+                <p className="text-[11px] text-slate-500 mt-1">
+                  JPEG, PNG, or WebP up to 10 MB
                 </p>
-                <div className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold text-agri-400 group-hover:text-agri-300">
-                  <span>Browse files</span>
-                  <ChevronRight className="w-3 h-3" />
-                </div>
               </div>
             ) : (
-              <div className="space-y-4">
-                {/* Image Preview Box */}
-                <div className="relative rounded-2xl overflow-hidden border border-forest-700 bg-forest-950 aspect-square flex items-center justify-center">
+              <div className="space-y-3">
+                <div className="relative rounded-lg overflow-hidden border border-[#e4e7e2] bg-slate-50 aspect-square flex items-center justify-center">
                   <img
                     src={previewUrl}
                     alt="Leaf preview"
                     className="w-full h-full object-contain"
                   />
-                  <div className="absolute top-2 right-2 flex items-center gap-2">
-                    <button
-                      onClick={handleRemoveImage}
-                      disabled={analyzing}
-                      className="px-2.5 py-1 rounded-lg bg-black/75 hover:bg-red-900/90 text-white text-[11px] font-semibold backdrop-blur-md border border-white/10 transition-colors"
-                    >
-                      Remove
-                    </button>
+                  <div className="absolute top-2 right-2 flex items-center gap-1.5">
                     <button
                       onClick={() => fileInputRef.current?.click()}
                       disabled={analyzing}
-                      className="px-2.5 py-1 rounded-lg bg-black/75 hover:bg-forest-800 text-white text-[11px] font-semibold backdrop-blur-md border border-white/10 transition-colors"
+                      className="px-2.5 py-1 rounded-md bg-white/95 hover:bg-white text-slate-700 text-[11px] font-medium border border-[#d6dbd4] shadow-xs"
                     >
                       Replace
                     </button>
+                    <button
+                      onClick={handleRemoveImage}
+                      disabled={analyzing}
+                      className="px-2.5 py-1 rounded-md bg-white/95 hover:bg-red-50 text-red-700 text-[11px] font-medium border border-[#d6dbd4] shadow-xs"
+                    >
+                      Clear
+                    </button>
                   </div>
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                    accept="image/jpeg,image/png,image/webp,image/jpg"
+                    className="hidden"
+                  />
                 </div>
 
                 {selectedFile && (
-                  <div className="flex items-center justify-between text-xs text-slate-400 px-1">
+                  <div className="flex items-center justify-between text-[11px] text-slate-500">
                     <span className="truncate max-w-[200px]">{selectedFile.name}</span>
                     <span>{(selectedFile.size / (1024 * 1024)).toFixed(2)} MB</span>
                   </div>
                 )}
 
-                {/* Optional Field Notes */}
                 <div>
-                  <label className="block text-xs font-medium text-slate-300 mb-1">
-                    Field Observations (Optional):
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    Field Notes (Optional)
                   </label>
                   <input
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="e.g. North Plot Row 4, high humidity..."
-                    className="w-full px-3 py-2 rounded-xl bg-forest-950/80 border border-forest-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-agri-400"
+                    placeholder="e.g. Guntur Plot 2, lower canopy leaves"
+                    className="w-full px-3 py-2 rounded-lg bg-white border border-[#d6dbd4] text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#15803d]"
                   />
                 </div>
 
-                {/* Analyze Leaf Button */}
                 <button
                   onClick={handleAnalyze}
                   disabled={analyzing || !selectedFile}
-                  className="w-full py-3.5 rounded-xl bg-gradient-to-r from-agri-600 to-agri-500 hover:from-agri-500 hover:to-agri-400 text-white font-bold text-sm shadow-lg shadow-agri-950/60 transition-all hover:scale-[1.01] active:scale-[0.99] disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white font-medium text-xs transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
-                  <Scan className={`w-4 h-4 ${analyzing ? 'animate-spin' : ''}`} />
-                  <span>{analyzing ? 'Analyzing Leaf...' : 'Analyze Leaf with Edge AI'}</span>
+                  <ScanLine className="w-4 h-4" />
+                  <span>{analyzing ? 'Analyzing leaf...' : 'Run Leaf Diagnosis'}</span>
                 </button>
               </div>
             )}
 
-            {/* Error Message */}
             {error && (
-              <div className="mt-4 p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0" />
                 <span>{error}</span>
-              </div>
-            )}
-
-            {/* Processing Stage Indicator */}
-            {analyzing && (
-              <div className="mt-4 p-3 rounded-xl bg-forest-900/90 border border-agri-500/40 text-xs space-y-2">
-                <div className="flex items-center justify-between text-emerald-300 font-semibold">
-                  <span className="flex items-center gap-1.5">
-                    <Cpu className="w-3.5 h-3.5 text-agri-400 animate-spin" />
-                    Edge Processing Pipeline
-                  </span>
-                  <span className="text-[10px] text-agri-400 font-mono">Jetson Nano</span>
-                </div>
-                <p className="text-[11px] text-slate-300 italic">{processingStage}</p>
-                <div className="w-full h-1.5 rounded-full bg-forest-950 overflow-hidden">
-                  <div className="h-full bg-agri-400 rounded-full animate-pulse w-3/4" />
-                </div>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Diagnostic Results Panel (7 cols) */}
+        {/* Results Column */}
         <div className="lg:col-span-7">
           {!result ? (
-            <div className="h-full min-h-[380px] rounded-2xl p-8 agri-card flex flex-col items-center justify-center text-center border-dashed">
-              <div className="w-16 h-16 rounded-3xl bg-forest-900 border border-forest-800 flex items-center justify-center text-slate-500 mb-4">
-                <FileImage className="w-8 h-8" />
+            <div className="surface-card rounded-xl p-10 h-full min-h-[360px] flex flex-col items-center justify-center text-center">
+              <div className="w-12 h-12 rounded-xl bg-[#f6f7f5] border border-[#e4e7e2] flex items-center justify-center text-slate-400 mb-3">
+                <FileImage className="w-6 h-6" />
               </div>
-              <h3 className="text-base font-bold text-slate-300 mb-1">
-                Awaiting Leaf Analysis
+              <h3 className="text-sm font-semibold text-slate-800">
+                {analyzing ? 'Analyzing Leaf Image...' : 'No Diagnosis Selected'}
               </h3>
-              <p className="text-xs text-slate-400 max-w-sm">
-                Select an image on the left or click any 1-Click Demonstration sample above to execute 
-                real-time MobileNetV2 and OpenCV lesion segmentation.
+              <p className="text-xs text-slate-500 max-w-sm mt-1">
+                {analyzing
+                  ? 'Measuring lesion coverage, chlorophyll vigor, and matching foliar symptoms.'
+                  : 'Upload a leaf photo on the left or pick an Indian crop sample above to view diagnosis and spray guidance.'}
               </p>
             </div>
           ) : (
-            <div className="space-y-6">
-              {/* Main Diagnostic Header Card */}
-              <div className="rounded-2xl p-6 agri-card relative overflow-hidden">
-                {/* Inference Mode Banner */}
-                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-forest-800/80 text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded bg-forest-800 border border-forest-700 text-emerald-300 font-mono text-[11px]">
-                      {result.scan_id}
-                    </span>
-                    <span className="text-[10px] text-slate-400">
-                      {new Date(result.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
-                  </div>
-
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-agri-500/20 text-agri-300 border border-agri-500/30 flex items-center gap-1">
-                    <Cpu className="w-3 h-3 text-agri-400" />
-                    {result.inference_mode}
-                  </span>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            <div className="space-y-5">
+              {/* Summary Card */}
+              <div className="surface-card rounded-xl p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <span className="text-xs uppercase font-bold text-slate-400">
-                      {result.crop} Foliage
-                    </span>
-                    <h2 className="text-2xl sm:text-3xl font-black text-white mt-0.5">
+                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <span className="font-medium text-slate-700">{result.crop}</span>
+                      <span>·</span>
+                      <span className="font-mono">{result.scan_id}</span>
+                    </div>
+                    <h2 className="text-xl font-semibold text-slate-900 mt-1">
                       {result.predicted_class}
                     </h2>
                     {result.scientific_name && (
-                      <p className="text-xs text-emerald-400/90 italic font-mono mt-0.5">
+                      <p className="text-xs text-slate-500 italic mt-0.5">
                         {result.scientific_name}
                       </p>
                     )}
                   </div>
 
-                  {/* Status Badge */}
-                  <div className="flex sm:flex-col items-center sm:items-end gap-2">
-                    <span className={`px-3 py-1 rounded-xl text-xs font-bold uppercase tracking-wider ${
-                      result.health_status === 'Healthy'
-                        ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                        : result.health_status === 'Diseased'
-                        ? 'bg-red-500/20 text-red-300 border border-red-500/40'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    }`}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-xs font-medium ${
+                        result.health_status === 'Healthy'
+                          ? 'bg-emerald-50 text-emerald-700'
+                          : result.health_status === 'Diseased'
+                          ? 'bg-red-50 text-red-700'
+                          : 'bg-amber-50 text-amber-800'
+                      }`}
+                    >
                       {result.health_status}
                     </span>
-                    <div className="text-xs font-mono text-slate-300">
-                      Confidence: <strong className="text-white">{(result.confidence * 100).toFixed(1)}%</strong>
-                    </div>
                   </div>
                 </div>
 
-                {/* Metrics Pill Grid */}
-                <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-forest-800/80">
-                  <div className="p-2.5 rounded-xl bg-forest-950/60 border border-forest-800">
-                    <div className="text-[10px] text-slate-400 uppercase">Severity Level</div>
-                    <div className={`text-sm font-bold mt-0.5 ${
-                      result.severity_level === 'Severe' ? 'text-red-400' :
-                      result.severity_level === 'Moderate' ? 'text-amber-400' :
-                      result.severity_level === 'Mild' ? 'text-yellow-400' : 'text-emerald-400'
-                    }`}>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-[#eef0ec]">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Confidence</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5 font-mono">
+                      {(result.confidence * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] text-slate-500">Severity</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5">
                       {result.severity_level} ({result.severity_score}%)
                     </div>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-forest-950/60 border border-forest-800">
-                    <div className="text-[10px] text-slate-400 uppercase">Lesion Coverage</div>
-                    <div className="text-sm font-bold text-white mt-0.5">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Lesion Area</div>
+                    <div className="text-sm font-semibold text-slate-900 mt-0.5 font-mono">
                       {result.lesion_coverage_percent}%
                     </div>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-forest-950/60 border border-forest-800">
-                    <div className="text-[10px] text-slate-400 uppercase">Chlorophyll Vigor</div>
-                    <div className="text-sm font-bold text-emerald-400 mt-0.5">
+                  <div>
+                    <div className="text-[11px] text-slate-500">Chlorophyll Index</div>
+                    <div className="text-sm font-semibold text-[#15803d] mt-0.5 font-mono">
                       {result.chlorophyll_index}
                     </div>
                   </div>
-
-                  <div className="p-2.5 rounded-xl bg-forest-950/60 border border-forest-800">
-                    <div className="text-[10px] text-slate-400 uppercase">Edge Latency</div>
-                    <div className="text-sm font-bold text-sky-400 mt-0.5">
-                      {result.inference_time_ms} ms
-                    </div>
-                  </div>
                 </div>
               </div>
 
-              {/* Image Visualizer: Raw vs OpenCV Annotated Overlay */}
-              <div className="rounded-2xl p-5 agri-card">
+              {/* Image Comparison */}
+              <div className="surface-card rounded-xl p-5">
                 <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-agri-400" />
-                    <span className="text-xs font-bold text-white uppercase tracking-wider">
-                      Computer Vision Inspection
-                    </span>
-                  </div>
-
-                  <div className="flex items-center rounded-lg bg-forest-950 p-1 border border-forest-800 text-xs">
+                  <span className="text-xs font-semibold text-slate-800">
+                    Lesion Detection View
+                  </span>
+                  <div className="inline-flex rounded-lg bg-[#f6f7f5] p-0.5 border border-[#e4e7e2] text-xs">
                     <button
                       onClick={() => setActiveTab('annotated')}
-                      className={`px-3 py-1 rounded-md transition-colors ${
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                         activeTab === 'annotated'
-                          ? 'bg-agri-600 text-white font-semibold'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      OpenCV Annotations
+                      Marked Lesions
                     </button>
                     <button
                       onClick={() => setActiveTab('raw')}
-                      className={`px-3 py-1 rounded-md transition-colors ${
+                      className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
                         activeTab === 'raw'
-                          ? 'bg-agri-600 text-white font-semibold'
-                          : 'text-slate-400 hover:text-white'
+                          ? 'bg-white text-slate-900 shadow-xs'
+                          : 'text-slate-500 hover:text-slate-800'
                       }`}
                     >
-                      Original Leaf
+                      Original
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded-xl overflow-hidden border border-forest-700 bg-forest-950 aspect-video flex items-center justify-center relative">
+                <div className="rounded-lg overflow-hidden border border-[#e4e7e2] bg-slate-50 aspect-video flex items-center justify-center">
                   <img
                     src={getFullImageUrl(
                       activeTab === 'annotated'
-                        ? (result.annotated_image_url || result.image_url)
+                        ? result.annotated_image_url || result.image_url
                         : result.image_url
                     )}
-                    alt="Analyzed leaf view"
+                    alt="Analyzed leaf"
                     className="w-full h-full object-contain"
                   />
-                  <div className="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-black/80 backdrop-blur-sm border border-white/10 text-[10px] text-emerald-300 font-mono">
-                    {activeTab === 'annotated'
-                      ? 'Red Box: Necrotic Clusters | Yellow Outline: Lesion Contour'
-                      : 'RGB 24-bit Raw Image'}
-                  </div>
                 </div>
               </div>
 
-              {/* Precision Spraying & Recommendation Card */}
-              <div className="rounded-2xl p-6 bg-gradient-to-br from-forest-900 to-forest-950 border border-agri-500/30 space-y-4">
+              {/* Treatment Guidance */}
+              <div className="surface-card rounded-xl p-5 space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-agri-500/20 border border-agri-500/40 flex items-center justify-center text-agri-400">
-                      <SprayCan className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h3 className="text-sm font-bold text-white">
-                        Precision Spraying Recommendation
-                      </h3>
-                      <p className="text-[11px] text-slate-400">
-                        Actionable agronomist prescription based on detected pathogen
-                      </p>
-                    </div>
+                    <Droplets className="w-4 h-4 text-[#15803d]" />
+                    <h3 className="text-sm font-semibold text-slate-900">
+                      Recommended Treatment
+                    </h3>
                   </div>
-
-                  <span className={`px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wider ${
-                    result.urgency === 'Critical' ? 'bg-red-500/30 text-red-200 border border-red-500/50' :
-                    result.urgency === 'High' ? 'bg-amber-500/30 text-amber-200 border border-amber-500/50' :
-                    result.urgency === 'Medium' ? 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30' :
-                    'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                  }`}>
-                    Urgency: {result.urgency}
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                      result.urgency === 'Critical'
+                        ? 'bg-red-50 text-red-700'
+                        : result.urgency === 'High'
+                        ? 'bg-amber-50 text-amber-800'
+                        : 'bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
+                    {result.urgency} Priority
                   </span>
                 </div>
 
-                <p className="text-xs text-slate-200 leading-relaxed bg-forest-950/70 p-3.5 rounded-xl border border-forest-800">
+                <p className="text-xs text-slate-700 leading-relaxed bg-[#fafbf9] p-3.5 rounded-lg border border-[#e4e7e2]">
                   {result.recommended_action}
                 </p>
 
                 {result.spray_chemical && result.spray_chemical !== 'None (Healthy Foliage)' && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs pt-1">
-                    <div className="p-2.5 rounded-lg bg-forest-950/80 border border-forest-800">
-                      <span className="text-[10px] text-slate-400 uppercase">Chemical Fungicide</span>
-                      <div className="font-semibold text-white mt-0.5 truncate" title={result.spray_chemical}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div className="p-3 rounded-lg bg-[#fafbf9] border border-[#e4e7e2]">
+                      <div className="text-[11px] text-slate-500">Product / Active</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
                         {result.spray_chemical}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-forest-950/80 border border-forest-800">
-                      <span className="text-[10px] text-slate-400 uppercase">Recommended Dosage</span>
-                      <div className="font-semibold text-emerald-400 mt-0.5">
-                        {result.spray_dosage || '2.0 L/ha'}
+                    <div className="p-3 rounded-lg bg-[#fafbf9] border border-[#e4e7e2]">
+                      <div className="text-[11px] text-slate-500">Dosage</div>
+                      <div className="font-semibold text-[#15803d] mt-0.5">
+                        {result.spray_dosage || 'As per label'}
                       </div>
                     </div>
-                    <div className="p-2.5 rounded-lg bg-forest-950/80 border border-forest-800">
-                      <span className="text-[10px] text-slate-400 uppercase">Water Carrier Volume</span>
-                      <div className="font-semibold text-sky-400 mt-0.5">
-                        {result.spray_volume || '400 L/ha'}
+                    <div className="p-3 rounded-lg bg-[#fafbf9] border border-[#e4e7e2]">
+                      <div className="text-[11px] text-slate-500">Water Volume</div>
+                      <div className="font-semibold text-slate-900 mt-0.5">
+                        {result.spray_volume || '500 L / ha'}
                       </div>
                     </div>
                   </div>
                 )}
 
-                {/* Bottom Action Buttons */}
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={handleSaveToHistory}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-forest-800 hover:bg-forest-750 text-white text-xs font-semibold border border-forest-700 transition-colors"
-                    >
-                      <BookmarkCheck className="w-3.5 h-3.5 text-agri-400" />
-                      <span>{savedNotification ? 'Saved to Database!' : 'Record Confirmed'}</span>
-                    </button>
-
-                    <Link
-                      to="/history"
-                      className="inline-flex items-center gap-1 px-3 py-2 text-xs text-slate-400 hover:text-white transition-colors"
-                    >
-                      <span>View in Scan History</span>
-                    </Link>
-                  </div>
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-[#eef0ec]">
+                  <Link
+                    to="/history"
+                    className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    Saved to Scan History
+                  </Link>
 
                   <Link
                     to="/spray-recommendations"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-agri-500 hover:bg-agri-400 text-white text-xs font-bold transition-transform hover:scale-105"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white text-xs font-medium transition-colors"
                   >
-                    <span>Generate Field Variable-Rate Plan</span>
+                    <span>Calculate Field Spray Plan</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Link>
                 </div>
@@ -593,4 +473,5 @@ export const DetectPage: React.FC = () => {
     </div>
   );
 };
+
 export default DetectPage;
