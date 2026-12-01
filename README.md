@@ -256,3 +256,5 @@ python backend/test_suite.py
 * **Project:** Hybrid AI-Based Smart Farming Application
 * **Frameworks:** Python FastAPI • OpenCV • MobileNetV2 • React 19 • Tailwind CSS • SQLite/PostgreSQL
 * **Status:** Ready for University Capstone Defense & Demonstration
+#   s m a r t f r a m  
+ 
